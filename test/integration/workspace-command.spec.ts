@@ -1,10 +1,10 @@
 import assert from 'node:assert'
-import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { access, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { execa } from 'execa'
 import { afterEach, it } from 'vitest'
-import { listFilesRelative } from '../support/list-files-relative'
+import { listWorkspaceFilesRelative as listFilesRelative } from '../support/list-files-relative'
 import { prepareFixture } from '../support/prepare-fixture'
 import { listTarEntries } from '../support/tar'
 
@@ -140,12 +140,17 @@ ${contentLockfile}`,
   assert.equal(contentPackagedLockfile.includes('specifier: 1.2.3'), true)
 })
 
-it(
-  'workspace command production deploy omits pnpm package map metadata',
-  { retry: 2, timeout: 60_000 },
-  async () => {
+it.each([1, 4])(
+  'workspace production deploy is isolated with concurrency %i',
+  { timeout: 60_000 },
+  async (concurrency) => {
     const fixture = await prepareFixture({ fixture: 'workspace-deploy-flags' })
     cleanups.add(fixture.cleanup)
+
+    await writeFile(
+      path.join(fixture.pathDirectoryWorkspace, 'packages/app/not-published.txt'),
+      'Root packing includes this, but the app files field excludes it.',
+    )
 
     await execa(
       'node',
@@ -159,7 +164,7 @@ it(
         '--pack-destination',
         'dist',
         '--workspace-concurrency',
-        '1',
+        String(concurrency),
       ],
       { cwd: fixture.pathDirectoryWorkspace },
     )
@@ -177,10 +182,42 @@ it(
       entries.some((entry) => entry.includes('.package-map.json')),
       false,
     )
+    assert.equal(hasTarEntrySuffix(entries, 'packages/app/not-published.txt'), false)
+    assert.equal(hasTarEntrySuffix(entries, 'node_modules/.modules.yaml'), false)
+
+    const pathDirectoryArchive = await mkdtemp(path.join(os.tmpdir(), 'pnpm-pack-archive-'))
+    cleanups.add(async () => await rm(pathDirectoryArchive, { force: true, recursive: true }))
+    await execa('tar', ['-xzf', pathArchive, '-C', pathDirectoryArchive])
+
+    const pathDirectoryApplication = path.join(pathDirectoryArchive, 'package/packages/app')
+    const pathDirectoryDependency = path.join(
+      pathDirectoryApplication,
+      'node_modules/@fixture/prod-dep',
+    )
+    const pathDirectoryResolved = await realpath(pathDirectoryDependency)
+    assert.ok(pathDirectoryResolved.startsWith(`${pathDirectoryArchive}${path.sep}`))
+    assert.equal(await readVersion(pathDirectoryDependency), '1.2.3')
     assert.equal(
-      hasTarEntrySuffix(entries, 'packages/app/node_modules/@fixture/prod-dep/package.json'),
+      await fileExists(
+        path.join(pathDirectoryApplication, 'node_modules/@fixture/optional-dep/package.json'),
+      ),
       true,
     )
+    assert.equal(
+      await fileExists(path.join(pathDirectoryApplication, 'node_modules/@fixture/dev-dep')),
+      false,
+    )
+
+    const { stdout } = await execa(
+      'node',
+      [
+        '--input-type=module',
+        '-e',
+        "import { fixture } from './node_modules/@fixture/prod-dep/index.js'; console.log(fixture)",
+      ],
+      { cwd: pathDirectoryApplication },
+    )
+    assert.equal(stdout, 'prod-dep')
   },
 )
 
@@ -331,10 +368,19 @@ it(
 
     const filesAfter = await listFilesRelative(fixture.pathDirectoryWorkspace)
 
+    // pnpm may cancel the good package before it finishes after the first failure.
+    const pathGoodArchive = 'packages/good/lib/fixture-failure-good-4.0.0.tgz'
     assert.deepEqual(
-      filesAfter,
-      [...filesBefore, 'packages/good/lib/fixture-failure-good-4.0.0.tgz'].sort(),
+      filesAfter.filter((file) => file !== pathGoodArchive),
+      filesBefore,
     )
+
+    if (filesAfter.includes(pathGoodArchive)) {
+      const entries = await listTarEntries(
+        path.join(fixture.pathDirectoryWorkspace, pathGoodArchive),
+      )
+      assert.equal(hasTarEntrySuffix(entries, 'index.js'), true)
+    }
   },
 )
 
@@ -408,8 +454,11 @@ it(
     assert.equal(workspaceReadme, '')
 
     // Per-package READMEs redacted
-    const appReadme = await readFile(path.join(extractRoot, 'packages/app/README.md'), 'utf8')
-    assert.equal(appReadme, '')
+    const applicationReadme = await readFile(
+      path.join(extractRoot, 'packages/app/README.md'),
+      'utf8',
+    )
+    assert.equal(applicationReadme, '')
 
     const libraryReadme = await readFile(path.join(extractRoot, 'packages/lib/README.md'), 'utf8')
     assert.equal(libraryReadme, '')
@@ -451,8 +500,11 @@ it(
     const workspaceReadme = await readFile(path.join(extractRoot, 'README.md'), 'utf8')
     assert.ok(workspaceReadme.includes('Workspace Basic'))
 
-    const appReadme = await readFile(path.join(extractRoot, 'packages/app/README.md'), 'utf8')
-    assert.ok(appReadme.includes('App'))
+    const applicationReadme = await readFile(
+      path.join(extractRoot, 'packages/app/README.md'),
+      'utf8',
+    )
+    assert.ok(applicationReadme.includes('App'))
 
     const libraryReadme = await readFile(path.join(extractRoot, 'packages/lib/README.md'), 'utf8')
     assert.ok(libraryReadme.includes('Lib'))

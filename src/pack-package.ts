@@ -12,6 +12,7 @@ import { argumentsCommon, argumentsCommonParse } from './arguments-common'
 import { createArchive } from './utilities/create-archive'
 import { getNameArchive } from './utilities/get-name-archive'
 import { getPathDirectoryPackage } from './utilities/get-path-directory-package'
+import { getPathDirectoryPackageStaging } from './utilities/get-path-directory-package-staging'
 import { getPathDirectoryWorkspace } from './utilities/get-path-directory-workspace'
 import { normalizePathDirectoryDestination } from './utilities/normalize-path-directory-destination'
 import { normalizePermissionsRecursive } from './utilities/normalize-permissions'
@@ -93,8 +94,9 @@ export async function packPackage() {
         ? path.resolve(pathDirectoryPackage, options.temporaryDirectory)
         : await mkdtemp(path.join(os.tmpdir(), 'pnpm-pack'))
 
-    const pathDirectoryTemporaryContext = path.join(
-      path.join(pathDirectoryTemporary, 'package'),
+    // Keep every project isolated: a root tarball can contain workspace package files.
+    const pathDirectoryTemporaryContext = getPathDirectoryPackageStaging(
+      pathDirectoryTemporary,
       pathRelativeDirectoryPackageR,
     )
 
@@ -109,7 +111,7 @@ export async function packPackage() {
     await execa(
       'tar',
       [
-        '-xzf',
+        '-xzpf',
         pathFileTemporaryArchive,
         '--strip-components=1',
         '-C',
@@ -193,7 +195,7 @@ export async function packPackage() {
         await execa(
           'tar',
           [
-            '-xzf',
+            '-xzpf',
             pathFileTemporaryArchive,
             '--strip-components=1',
             '-C',

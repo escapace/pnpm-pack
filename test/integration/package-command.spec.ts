@@ -4,7 +4,10 @@ import path from 'node:path'
 import process from 'node:process'
 import { afterEach, it } from 'vitest'
 import { prepareFixture } from '../support/prepare-fixture'
-import { listFilesRelative as listFilesRelativeRaw } from '../support/list-files-relative'
+import {
+  listFilesRelative as listFilesRelativeIncludingPnpmMetadata,
+  listWorkspaceFilesRelative as listFilesRelative,
+} from '../support/list-files-relative'
 import { listTarEntries } from '../support/tar'
 import { runCli } from './run-cli'
 
@@ -58,13 +61,6 @@ const assertNoPackageMapEntries = (entries: string[]) => {
     false,
   )
 }
-
-const listFilesRelative = async (directory: string) =>
-  (await listFilesRelativeRaw(directory)).filter(
-    (file) => file !== 'node_modules/.package-map.json',
-  )
-
-const listFilesRelativeIncludingPnpmMetadata = listFilesRelativeRaw
 
 const filesWorkspaceDeployBase = [
   'node_modules/.pnpm-workspace-state-v1.json',

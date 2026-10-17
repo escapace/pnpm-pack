@@ -11,6 +11,7 @@ import { isNativeError } from 'node:util/types'
 import { argumentsCommon, argumentsCommonParse } from './arguments-common'
 import { createArchive } from './utilities/create-archive'
 import { getNameArchive } from './utilities/get-name-archive'
+import { getPathDirectoryPackageStaging } from './utilities/get-path-directory-package-staging'
 import { getPathDirectoryWorkspace } from './utilities/get-path-directory-workspace'
 import { normalizePathDirectoryDestination } from './utilities/normalize-path-directory-destination'
 import { removePnpmPackageMapFiles } from './utilities/prepare-deployment-node-modules'
@@ -149,16 +150,35 @@ export async function packWorkspace() {
     const pathDirectoryTemporaryContext = path.join(pathDirectoryTemporary, 'package')
     const pathFileTemporaryArchive = path.join(pathDirectoryTemporary, filenameArchiveDefault)
 
-    assert(
-      await fse.exists(pathDirectoryTemporaryContext),
-      `${pathDirectoryTemporaryContext}: No such directory`,
-    )
-
     const { lockfile } = await readWantedLockfileAndAutofixConflicts(pathDirectoryWorkspace, {
       ignoreIncompatible: false,
     })
 
     assert(lockfile !== null)
+
+    // Assemble ancestors first, then replace each selected package's entire subtree.
+    // Root pack contents must not overwrite deployed dependencies or restore excluded files.
+    for (const importerPath of Object.keys(lockfile.importers).sort((left, right) => {
+      if (left === '.') return -1
+      if (right === '.') return 1
+      return left.length - right.length
+    })) {
+      const pathDirectoryStaging = getPathDirectoryPackageStaging(
+        pathDirectoryTemporary,
+        importerPath,
+      )
+
+      if (!(await fse.pathExists(pathDirectoryStaging))) continue
+
+      const pathDirectoryPackage = path.join(pathDirectoryTemporaryContext, importerPath)
+      await fse.remove(pathDirectoryPackage)
+      await fse.copy(pathDirectoryStaging, pathDirectoryPackage)
+    }
+
+    assert(
+      await fse.exists(pathDirectoryTemporaryContext),
+      `${pathDirectoryTemporaryContext}: No such directory`,
+    )
 
     const importers = mapValues(lockfile.importers, (value) => ({
       ...value,
@@ -178,10 +198,7 @@ export async function packWorkspace() {
     if (options.redactReadme) {
       await redactReadmeLikeFile(pathDirectoryTemporaryContext)
 
-      // Root and package processing run concurrently via pnpm exec.
-      // The root's pnpm pack extraction can overwrite per-package redacted
-      // README content. Re-apply redaction here deterministically after all
-      // package processing is complete.
+      // Also redact unselected package READMEs included by the root tarball.
       for (const importerPath of Object.keys(lockfile.importers)) {
         if (importerPath === '.') continue
 
@@ -212,7 +229,7 @@ export async function packWorkspace() {
 
       await execa(
         'tar',
-        ['-xzf', pathFileTemporaryArchive, '--strip-components=1', '-C', pathDirectoryDestination],
+        ['-xzpf', pathFileTemporaryArchive, '--strip-components=1', '-C', pathDirectoryDestination],
         {
           stdio,
         },
@@ -227,7 +244,7 @@ export async function packWorkspace() {
 
       await execa(
         'tar',
-        ['-xzf', pathFileTemporaryArchive, '--strip-components=1', '-C', pathDirectoryZipSource],
+        ['-xzpf', pathFileTemporaryArchive, '--strip-components=1', '-C', pathDirectoryZipSource],
         {
           stdio,
         },

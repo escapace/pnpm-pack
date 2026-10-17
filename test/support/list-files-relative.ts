@@ -25,3 +25,14 @@ export const listFilesRelative = async (directory: string) => {
 
   return result.sort()
 }
+
+// Source-workspace checks ignore only pnpm-owned metadata that varies by version/run.
+// Artifact checks use listFilesRelative directly so deployed files remain fully visible.
+export const listWorkspaceFilesRelative = async (directory: string) =>
+  (await listFilesRelative(directory)).filter(
+    (file) =>
+      file !== 'node_modules/.modules.yaml' &&
+      file !== 'node_modules/.package-map.json' &&
+      !file.startsWith('node_modules/.pnpm/node_modules/') &&
+      !file.startsWith('node_modules/.pnpm-task-run-state-v1/'),
+  )

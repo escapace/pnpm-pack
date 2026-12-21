@@ -21,7 +21,7 @@ pre-commit:
     fallow:
       glob: '{package.json,**/package.json,pnpm-lock.yaml}'
       priority: 1
-      run: pnpm run fallow
+      run: pnpm run fallow --quiet
 
     ls-lint:
       priority: 1

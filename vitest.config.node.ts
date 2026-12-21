@@ -1,32 +1,20 @@
-import { defineConfig, mergeConfig } from 'vitest/config'
-import packageJSON from './package.json' with { type: 'json' }
-import constants from './scripts/constants.json' with { type: 'json' }
-import configShared from './vitest.config.ts'
+import { defineProject, mergeConfig } from 'vitest/config'
+import packageJson from './package.json' with { type: 'json' }
+import { projectDefaults } from './vitest.config.ts'
 
 export default mergeConfig(
-  configShared,
-  defineConfig({
+  projectDefaults,
+  defineProject({
     define: {
-      ...['node', 'neutral', 'browser']
-        .map(
-          (target) =>
-            (
-              Reflect.get(constants.builds, target) as
-                { define?: Record<string, string> } | undefined
-            )?.define,
-        )
-        .find((value) => value !== undefined),
       __ENVIRONMENT__: JSON.stringify('development'),
-      __VERSION__: JSON.stringify(packageJSON.version),
+      __PLATFORM__: JSON.stringify('node'),
+      __VERSION__: JSON.stringify(packageJson.version),
       __VITEST_PROJECT__: JSON.stringify('node'),
     },
     test: {
       environment: 'node',
       include: ['{src,test}/**/+([a-zA-Z0-9-])?(.node).{test,spec}.?(c|m)[jt]s?(x)'],
       name: 'node',
-      sequence: {
-        hooks: 'list',
-      },
     },
   }),
 )

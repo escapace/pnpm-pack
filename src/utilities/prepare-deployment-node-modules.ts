@@ -91,6 +91,31 @@ export async function materializeExternalWorkspacePackageLinks(options: {
   }
 }
 
+async function walkPnpmPackageMapFiles(
+  directoryCurrent: string,
+  insideNodeModules: boolean,
+): Promise<void> {
+  const entries = await readdir(directoryCurrent, { withFileTypes: true })
+
+  for (const entry of entries) {
+    const pathEntry = path.join(directoryCurrent, entry.name)
+    const entryInsideNodeModules = insideNodeModules || entry.name === 'node_modules'
+
+    if (entry.isSymbolicLink()) {
+      continue
+    }
+
+    if (entry.isDirectory()) {
+      await walkPnpmPackageMapFiles(pathEntry, entryInsideNodeModules)
+      continue
+    }
+
+    if (entryInsideNodeModules && entry.name === '.package-map.json') {
+      await rm(pathEntry)
+    }
+  }
+}
+
 /**
  * Removes pnpm package-map metadata from `node_modules` trees.
  *
@@ -107,27 +132,5 @@ export async function removePnpmPackageMapFiles(directory: string) {
     return
   }
 
-  async function walk(directoryCurrent: string, insideNodeModules: boolean): Promise<void> {
-    const entries = await readdir(directoryCurrent, { withFileTypes: true })
-
-    for (const entry of entries) {
-      const pathEntry = path.join(directoryCurrent, entry.name)
-      const entryInsideNodeModules = insideNodeModules || entry.name === 'node_modules'
-
-      if (entry.isSymbolicLink()) {
-        continue
-      }
-
-      if (entry.isDirectory()) {
-        await walk(pathEntry, entryInsideNodeModules)
-        continue
-      }
-
-      if (entryInsideNodeModules && entry.name === '.package-map.json') {
-        await rm(pathEntry)
-      }
-    }
-  }
-
-  await walk(directory, path.basename(directory) === 'node_modules')
+  await walkPnpmPackageMapFiles(directory, path.basename(directory) === 'node_modules')
 }

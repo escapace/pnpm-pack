@@ -31,22 +31,3 @@ export async function listZipEntries(pathArchive: string) {
     })
     .filter((value) => value.length > 0)
 }
-
-export async function getZipEntryPermissions(pathArchive: string) {
-  const { stdout } = await execa('unzip', ['-Z', '-l', pathArchive])
-
-  // unzip -Z -l output includes permissions like:
-  // -rw-r--r--  3.0 unx      123 tx defN 24-Jan-01 00:00 path/to/file
-  const lines = stdout.split('\n')
-  const entries: Array<{ name: string; permissions: string }> = []
-
-  for (const line of lines) {
-    const columns = line.trim().split(/\s+/)
-
-    if (columns.length >= 9 && /^[drwx-]{10}$/.test(columns[0])) {
-      entries.push({ name: columns.at(-1) ?? '', permissions: columns[0] })
-    }
-  }
-
-  return entries
-}

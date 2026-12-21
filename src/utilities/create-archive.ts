@@ -2,7 +2,7 @@ import { TarArchive, ZipArchive } from 'archiver'
 import { createWriteStream } from 'node:fs'
 import { lstat, readdir, readlink } from 'node:fs/promises'
 import path from 'node:path'
-import { applyUmask } from './normalize-permissions'
+import { applyUmask } from './normalize-permissions.ts'
 
 export type ArchiveFormat = 'tgz' | 'zip'
 

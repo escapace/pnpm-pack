@@ -1,11 +1,12 @@
 import assert from 'node:assert'
-import { mkdir, readFile } from 'node:fs/promises'
+import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
 import { afterEach, it } from 'vitest'
-import { prepareFixture } from '../support/prepare-fixture'
-import { listWorkspaceFilesRelative as listFilesRelative } from '../support/list-files-relative'
-import { runCli } from './run-cli'
+import { assertPackageVersion } from '../support/assert-package-version.ts'
+import { prepareFixture } from '../support/prepare-fixture.ts'
+import { listWorkspaceFilesRelative as listFilesRelative } from '../support/list-files-relative.ts'
+import { runCli } from './run-cli.ts'
 
 const cleanups = new Set<() => Promise<void>>()
 
@@ -43,10 +44,7 @@ it('update-version updates nearest package from nested cwd', async () => {
     assert.equal(error, undefined)
   })
 
-  const contentPackageJSON = await readFile(path.join(pathDirectoryPackage, 'package.json'), 'utf8')
-  const packageJSON = JSON.parse(contentPackageJSON) as { version: string }
-
-  assert.equal(packageJSON.version, '1.2.3')
+  await assertPackageVersion(pathDirectoryPackage, '1.2.3')
 
   const files = await listFilesRelative(fixture.pathDirectoryWorkspace)
 
@@ -71,10 +69,7 @@ it('update-version rejects invalid semver and does not create extra files', asyn
     await assert.rejects(async () => await runCli(['update-version', '--version', 'not-semver']))
   })
 
-  const contentPackageJSON = await readFile(path.join(pathDirectoryPackage, 'package.json'), 'utf8')
-  const packageJSON = JSON.parse(contentPackageJSON) as { version: string }
-
-  assert.equal(packageJSON.version, '0.0.0')
+  await assertPackageVersion(pathDirectoryPackage, '0.0.0')
 
   const files = await listFilesRelative(fixture.pathDirectoryWorkspace)
 

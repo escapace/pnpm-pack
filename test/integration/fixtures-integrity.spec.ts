@@ -1,15 +1,10 @@
+import { isPlainObject } from 'es-toolkit'
 import assert from 'node:assert'
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { it } from 'vitest'
 
-interface PackageJSON {
-  dependencies?: Record<string, string>
-  devDependencies?: Record<string, string>
-  name?: string
-  optionalDependencies?: Record<string, string>
-  peerDependencies?: Record<string, string>
-}
+import { readPackageJSON } from '../../src/utilities/read-package-json.ts'
 
 const listDirectories = async (directory: string) => {
   const entries = await readdir(directory, { withFileTypes: true })
@@ -17,25 +12,27 @@ const listDirectories = async (directory: string) => {
   return entries
     .filter((entry) => entry.isDirectory())
     .map((entry) => path.join(directory, entry.name))
-    .sort()
+    .toSorted()
 }
 
-const readPackageJSON = async (directory: string) => {
-  const content = await readFile(path.join(directory, 'package.json'), 'utf8')
+const workspaceDependencyNames = (packageJSON: Record<string, unknown>, directory: string) =>
+  (
+    ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'] as const
+  ).flatMap((field) => {
+    const dependencies = packageJSON[field]
+    if (dependencies === undefined) return []
 
-  return JSON.parse(content) as PackageJSON
-}
+    assert(isPlainObject(dependencies), `${directory}: expected an object for ${field}`)
 
-const workspaceDependencyEntries = (packageJSON: PackageJSON) =>
-  [
-    packageJSON.dependencies,
-    packageJSON.devDependencies,
-    packageJSON.optionalDependencies,
-    packageJSON.peerDependencies,
-  ]
-    .filter((value): value is Record<string, string> => value !== undefined)
-    .flatMap((value) => Object.entries(value))
-    .filter(([, range]) => range.startsWith('workspace:'))
+    return Object.entries<unknown>(dependencies).flatMap(([name, range]) => {
+      assert(
+        typeof range === 'string',
+        `${directory}: expected a string range for ${field}.${name}`,
+      )
+
+      return range.startsWith('workspace:') ? [name] : []
+    })
+  })
 
 it('fixtures keep workspace dependency references internally consistent', async () => {
   const pathDirectoryFixtures = path.resolve(import.meta.dirname, '../fixtures')
@@ -67,16 +64,10 @@ it('fixtures keep workspace dependency references internally consistent', async 
       })),
     )
 
-    const packageNames = new Set(
-      packageJSONs
-        .map((value) => value.packageJSON.name)
-        .filter((value): value is string => typeof value === 'string'),
-    )
+    const packageNames = new Set(packageJSONs.map(({ packageJSON }) => packageJSON.name))
 
     for (const value of packageJSONs) {
-      const workspaceDependencies = workspaceDependencyEntries(value.packageJSON)
-
-      for (const [dependencyName] of workspaceDependencies) {
+      for (const dependencyName of workspaceDependencyNames(value.packageJSON, value.directory)) {
         assert.equal(
           packageNames.has(dependencyName),
           true,

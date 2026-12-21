@@ -3,7 +3,6 @@ allowBuilds:
   lefthook: true
 blockExoticSubdeps: true
 childConcurrency: 1
-dedupePeers: true
 loglevel: warn
 minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
@@ -13,17 +12,7 @@ minimumReleaseAgeExclude:
   - '@escapace/*'
   - '@pangram/*'
   - '@pointe/*'
-  - caslon
-  - cassiopeia
-  - cepheus
-  - coastal
-  - eslint-config-escapace
-  - esroll
-  - fastify-fetch
-  - pointe
-  - prettier-config-escapace
-  - seedpods
-  - snaproll
+  - oxlint-config-escapace
   - syncpack
   - syncpack-darwin-arm64
   - syncpack-darwin-x64
@@ -33,8 +22,12 @@ minimumReleaseAgeExclude:
   - syncpack-linux-x64-musl
   - syncpack-windows-arm64
   - syncpack-windows-x64
+minimumReleaseAgeExcludePrune: true
 minimumReleaseAgeStrict: true
+skills:
+  dirs: []
 strictDepBuilds: true
+trustLockfile: false
 trustPolicy: no-downgrade
 trustPolicyExclude:
   - '@eslint/*'

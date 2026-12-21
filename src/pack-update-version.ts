@@ -3,9 +3,9 @@ import assert from 'node:assert'
 import path from 'node:path'
 import process from 'node:process'
 import semver from 'semver'
-import { getPathDirectoryPackage } from './utilities/get-path-directory-package'
-import { readPackageJSON } from './utilities/read-package-json'
-import { writeFileJSON } from './utilities/write-file-json'
+import { getPathDirectoryPackage } from './utilities/get-path-directory-package.ts'
+import { readPackageJSON } from './utilities/read-package-json.ts'
+import { writeFileJSON } from './utilities/write-file-json.ts'
 
 export async function packUpdateVersion() {
   const options = arg({

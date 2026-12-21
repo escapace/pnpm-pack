@@ -11,7 +11,7 @@ async function getPathFileReadmeLike(pathDirectory: string) {
     .filter((entry) => entry.isFile())
     .map((entry) => entry.name)
     .filter((filename) => readmeLikeExpression.test(filename))
-    .sort((a, b) => a.localeCompare(b))
+    .toSorted((a, b) => a.localeCompare(b))
 
   let filenameReadmeLike: string | undefined
 

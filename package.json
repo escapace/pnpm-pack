@@ -27,36 +27,37 @@
     "@escapace/syncpack-configuration": "0.3.0",
     "@ls-lint/ls-lint": "2.3.2",
     "@types/fs-extra": "11.0.4",
-    "@types/node": "24.19.4",
+    "@types/node": "26.6.11",
     "@types/semver": "7.8.0",
     "@types/which": "3.0.4",
     "@vitest/coverage-v8": "5.1.2",
     "eslint": "10.16.0",
-    "eslint-config-escapace": "5.20.4",
-    "esroll": "1.3.1",
-    "knip": "6.54.0",
+    "fallow": "3.56.0",
     "lefthook": "2.3.2",
-    "prettier": "3.10.2",
-    "prettier-config-escapace": "1.2.2",
+    "oxfmt": "0.82.0",
+    "oxlint": "1.97.0",
+    "oxlint-config-escapace": "0.3.1",
+    "oxlint-tsgolint": "7.0.2009",
+    "rolldown": "1.4.0",
+    "rolldown-plugin-dts": "0.30.5",
     "syncpack": "15.5.0",
-    "tsx": "4.23.15",
-    "typescript": "6.0.3",
+    "typescript": "7.0.2",
     "vitest": "5.1.2"
   },
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
       "onFail": "warn",
-      "version": "^11.28.4 || ^12.14.0"
+      "version": "^12.29.0"
     },
     "runtime": {
       "name": "node",
       "onFail": "warn",
-      "version": "^26.0.0"
+      "version": "^26.15.1"
     }
   },
   "engines": {
-    "node": ">=24"
+    "node": ">=26"
   },
   "exports": {
     ".": {
@@ -78,16 +79,17 @@
   },
   "repository": "escapace/pnpm-pack",
   "scripts": {
-    "build": "tsx scripts/build.ts",
-    "format": "syncpack format && eslint --no-warn-ignored --fix && prettier --log-level warn --no-error-on-unmatched-pattern -uw .",
-    "lint": "ls-lint --config .ls-lint.yaml && knip --no-config-hints && eslint",
+    "build": "rolldown -c",
+    "fallow": "fallow dead-code --fail-on-issues",
+    "format": "syncpack format && esclint --fix && oxfmt",
+    "lint": "ls-lint --config .ls-lint.yaml && pnpm run fallow && esclint --deny-warnings",
     "ls-lint": "ls-lint --config .ls-lint.yaml",
     "pack": "node lib/node/cli.js package --pack-destination lib",
     "prepare": "lefthook install",
     "syncpack": "syncpack fix && syncpack format",
     "test": "vitest --no-watch --coverage --coverage.reporter=text-summary",
-    "typecheck": "tsc --noEmit",
-    "update": "ncu --cooldown 7 -p pnpm -u --peer --dep dev,peer,prod,optional && pnpm run syncpack"
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig-build.json",
+    "update": "pnpm update --latest --peer && pnpm run syncpack"
   },
   "sideEffects": false,
   "type": "module",

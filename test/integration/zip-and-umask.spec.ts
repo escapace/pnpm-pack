@@ -4,10 +4,10 @@ import path from 'node:path'
 import process from 'node:process'
 import { execa } from 'execa'
 import { afterEach, it } from 'vitest'
-import { prepareFixture } from '../support/prepare-fixture'
-import { listTarEntries } from '../support/tar'
-import { listZipEntries } from '../support/zip'
-import { runCli } from './run-cli'
+import { prepareFixture } from '../support/prepare-fixture.ts'
+import { listTarEntries } from '../support/tar.ts'
+import { listZipEntries } from '../support/zip.ts'
+import { runCli } from './run-cli.ts'
 
 const cleanups = new Set<() => Promise<void>>()
 

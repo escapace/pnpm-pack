@@ -8,17 +8,17 @@ import { mkdtemp } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { isNativeError } from 'node:util/types'
-import { argumentsCommon, argumentsCommonParse } from './arguments-common'
-import { createArchive } from './utilities/create-archive'
-import { getNameArchive } from './utilities/get-name-archive'
-import { getPathDirectoryPackageStaging } from './utilities/get-path-directory-package-staging'
-import { getPathDirectoryWorkspace } from './utilities/get-path-directory-workspace'
-import { normalizePathDirectoryDestination } from './utilities/normalize-path-directory-destination'
-import { removePnpmPackageMapFiles } from './utilities/prepare-deployment-node-modules'
-import { normalizePermissionsRecursive } from './utilities/normalize-permissions'
-import { readPackageJSON } from './utilities/read-package-json'
-import { getExecaStdio } from './utilities/get-execa-stdio'
-import { redactReadmeLikeFile } from './utilities/redact-readme-like-file'
+import { argumentsCommon, argumentsCommonParse } from './arguments-common.ts'
+import { createArchive } from './utilities/create-archive.ts'
+import { getNameArchive } from './utilities/get-name-archive.ts'
+import { getPathDirectoryPackageStaging } from './utilities/get-path-directory-package-staging.ts'
+import { getPathDirectoryWorkspace } from './utilities/get-path-directory-workspace.ts'
+import { normalizePathDirectoryDestination } from './utilities/normalize-path-directory-destination.ts'
+import { removePnpmPackageMapFiles } from './utilities/prepare-deployment-node-modules.ts'
+import { normalizePermissionsRecursive } from './utilities/normalize-permissions.ts'
+import { readPackageJSON } from './utilities/read-package-json.ts'
+import { getExecaStdio } from './utilities/get-execa-stdio.ts'
+import { redactReadmeLikeFile } from './utilities/redact-readme-like-file.ts'
 
 export async function packWorkspace() {
   let error: Error | undefined
@@ -129,11 +129,6 @@ export async function packWorkspace() {
         options.extract ? '--extract' : undefined,
         '--umask',
         `0o${options.umask.toString(8)}`,
-        ...[
-          options.packDestination === undefined
-            ? []
-            : ['--pack-destination', options.packDestination],
-        ],
         '--skip-workspace-root',
         '--no-cleanup',
         '--temporary-directory',
@@ -158,7 +153,7 @@ export async function packWorkspace() {
 
     // Assemble ancestors first, then replace each selected package's entire subtree.
     // Root pack contents must not overwrite deployed dependencies or restore excluded files.
-    for (const importerPath of Object.keys(lockfile.importers).sort((left, right) => {
+    for (const importerPath of Object.keys(lockfile.importers).toSorted((left, right) => {
       if (left === '.') return -1
       if (right === '.') return 1
       return left.length - right.length

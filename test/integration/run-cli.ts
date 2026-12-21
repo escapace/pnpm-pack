@@ -25,10 +25,10 @@ export async function runCli(argv: string[]) {
 
   // prettier-ignore
   const run = await ({
-    cleanup: async () => (await import('../../src/pack-cleanup')).packCleanup,
-    package: async () => (await import('../../src/pack-package')).packPackage,
-    'update-version': async () => (await import('../../src/pack-update-version')).packUpdateVersion,
-    workspace: async () => (await import('../../src/pack-workspace')).packWorkspace,
+    cleanup: async () => (await import('../../src/pack-cleanup.ts')).packCleanup,
+    package: async () => (await import('../../src/pack-package.ts')).packPackage,
+    'update-version': async () => (await import('../../src/pack-update-version.ts')).packUpdateVersion,
+    workspace: async () => (await import('../../src/pack-workspace.ts')).packWorkspace,
   }[command]())
 
   const processArgv = process.argv

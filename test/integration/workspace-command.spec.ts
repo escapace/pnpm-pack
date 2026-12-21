@@ -4,9 +4,10 @@ import os from 'node:os'
 import path from 'node:path'
 import { execa } from 'execa'
 import { afterEach, it } from 'vitest'
-import { listWorkspaceFilesRelative as listFilesRelative } from '../support/list-files-relative'
-import { prepareFixture } from '../support/prepare-fixture'
-import { listTarEntries } from '../support/tar'
+import { assertPackageVersion } from '../support/assert-package-version.ts'
+import { listWorkspaceFilesRelative as listFilesRelative } from '../support/list-files-relative.ts'
+import { prepareFixture } from '../support/prepare-fixture.ts'
+import { listTarEntries } from '../support/tar.ts'
 
 const cleanups = new Set<() => Promise<void>>()
 
@@ -31,13 +32,6 @@ const fileExists = async (pathFile: string) => {
   } catch {
     return false
   }
-}
-
-const readVersion = async (pathDirectoryPackage: string) => {
-  const contentPackageJSON = await readFile(path.join(pathDirectoryPackage, 'package.json'), 'utf8')
-  const packageJSON = JSON.parse(contentPackageJSON) as { version: string }
-
-  return packageJSON.version
 }
 
 it(
@@ -67,14 +61,8 @@ it(
     assert.equal(hasTarEntrySuffix(entries, 'packages/app/package.json'), true)
     assert.equal(hasTarEntrySuffix(entries, 'packages/lib/package.json'), true)
 
-    assert.equal(
-      await readVersion(path.join(fixture.pathDirectoryWorkspace, 'packages/app')),
-      '0.0.0',
-    )
-    assert.equal(
-      await readVersion(path.join(fixture.pathDirectoryWorkspace, 'packages/lib')),
-      '0.0.0',
-    )
+    await assertPackageVersion(path.join(fixture.pathDirectoryWorkspace, 'packages/app'), '0.0.0')
+    await assertPackageVersion(path.join(fixture.pathDirectoryWorkspace, 'packages/lib'), '0.0.0')
 
     const filesAfter = await listFilesRelative(fixture.pathDirectoryWorkspace)
 
@@ -85,7 +73,7 @@ it(
         'dist/fixture-workspace-basic-root-1.2.3.tgz',
         'packages/app/lib/fixture-basic-app-1.2.3.tgz',
         'packages/lib/lib/fixture-basic-lib-1.2.3.tgz',
-      ].sort(),
+      ].toSorted(),
     )
   },
 )
@@ -196,7 +184,7 @@ it.each([1, 4])(
     )
     const pathDirectoryResolved = await realpath(pathDirectoryDependency)
     assert.ok(pathDirectoryResolved.startsWith(`${pathDirectoryArchive}${path.sep}`))
-    assert.equal(await readVersion(pathDirectoryDependency), '1.2.3')
+    await assertPackageVersion(pathDirectoryDependency, '1.2.3')
     assert.equal(
       await fileExists(
         path.join(pathDirectoryApplication, 'node_modules/@fixture/optional-dep/package.json'),
@@ -258,16 +246,13 @@ it(
     assert.equal(hasTarEntrySuffix(entries, 'packages/app/package.json'), true)
     assert.equal(hasTarEntrySuffix(entries, 'packages/prod-lib/package.json'), true)
 
-    assert.equal(
-      await readVersion(path.join(fixture.pathDirectoryWorkspace, 'packages/app')),
+    await assertPackageVersion(path.join(fixture.pathDirectoryWorkspace, 'packages/app'), '0.0.0')
+    await assertPackageVersion(
+      path.join(fixture.pathDirectoryWorkspace, 'packages/prod-lib'),
       '0.0.0',
     )
-    assert.equal(
-      await readVersion(path.join(fixture.pathDirectoryWorkspace, 'packages/prod-lib')),
-      '0.0.0',
-    )
-    assert.equal(
-      await readVersion(path.join(fixture.pathDirectoryWorkspace, 'packages/dev-lib')),
+    await assertPackageVersion(
+      path.join(fixture.pathDirectoryWorkspace, 'packages/dev-lib'),
       '8.0.0',
     )
 
@@ -280,7 +265,7 @@ it(
         'dist/fixture-workspace-filtered-root-2.0.0.tgz',
         'packages/app/lib/fixture-filter-app-2.0.0.tgz',
         'packages/prod-lib/lib/fixture-filter-prod-lib-2.0.0.tgz',
-      ].sort(),
+      ].toSorted(),
     )
   },
 )
@@ -328,7 +313,7 @@ it(
         'dist/fixture-workspace-basic-root-3.0.0.tgz',
         'packages/app/lib/fixture-basic-app-3.0.0.tgz',
         'packages/lib/lib/fixture-basic-lib-3.0.0.tgz',
-      ].sort(),
+      ].toSorted(),
     )
   },
 )
@@ -350,12 +335,9 @@ it(
 
     assert.equal(result.exitCode, 1)
 
-    assert.equal(
-      await readVersion(path.join(fixture.pathDirectoryWorkspace, 'packages/good')),
-      '0.0.0',
-    )
-    assert.equal(
-      await readVersion(path.join(fixture.pathDirectoryWorkspace, 'packages/broken')),
+    await assertPackageVersion(path.join(fixture.pathDirectoryWorkspace, 'packages/good'), '0.0.0')
+    await assertPackageVersion(
+      path.join(fixture.pathDirectoryWorkspace, 'packages/broken'),
       '0.0.0',
     )
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 
 import arg from 'arg'
-import { assertRequirements } from './utilities/assert-requirements'
-import { exit } from './utilities/exit'
+import { assertRequirements } from './utilities/assert-requirements.ts'
+import { exit } from './utilities/exit.ts'
 
 const helpMessage = [
   'pnpm-pack',
@@ -39,11 +39,12 @@ const helpMessage = [
   '  --workspace-concurrency <number>       Set workspace command parallelism.',
 ].join('\n')
 
-type Command = 'cleanup' | 'package' | 'update-version' | 'workspace'
-
-const commands = new Set<Command>(['cleanup', 'package', 'update-version', 'workspace'])
-
-const isCommand = (value: string): value is Command => commands.has(value as Command)
+const loadCommand = new Map<string, () => Promise<() => Promise<unknown>>>([
+  ['cleanup', async () => (await import('./pack-cleanup.ts')).packCleanup],
+  ['package', async () => (await import('./pack-package.ts')).packPackage],
+  ['update-version', async () => (await import('./pack-update-version.ts')).packUpdateVersion],
+  ['workspace', async () => (await import('./pack-workspace.ts')).packWorkspace],
+])
 
 let error: unknown
 
@@ -63,20 +64,16 @@ try {
     process.exit(0)
   }
 
-  if (!isCommand(command)) {
+  const load = loadCommand.get(command)
+
+  if (load === undefined) {
     console.log(helpMessage)
     process.exit(1)
   }
 
   await assertRequirements()
 
-  // prettier-ignore
-  const run = await ({
-    cleanup: async () => (await import('./pack-cleanup')).packCleanup,
-    package: async () => (await import('./pack-package')).packPackage,
-    'update-version': async () => (await import('./pack-update-version')).packUpdateVersion,
-    workspace: async () => (await import('./pack-workspace')).packWorkspace,
-  }[command]())
+  const run = await load()
 
   error = await run()
 } catch (error_) {

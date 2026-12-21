@@ -1,11 +1,13 @@
 import arg from 'arg'
+import { isPlainObject } from 'es-toolkit'
 import assert from 'node:assert'
-import { readFile, writeFile } from 'node:fs/promises'
+import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { execa } from 'execa'
 import { afterEach, it } from 'vitest'
-import { argumentsCommon, argumentsCommonParse } from '../../src/arguments-common'
-import { prepareFixture } from '../support/prepare-fixture'
+import { argumentsCommon, argumentsCommonParse } from '../../src/arguments-common.ts'
+import { readPackageJSON } from '../../src/utilities/read-package-json.ts'
+import { prepareFixture } from '../support/prepare-fixture.ts'
 
 const cleanups = new Set<() => Promise<void>>()
 
@@ -17,11 +19,11 @@ const parseCommonArguments = (argv: string[]) =>
 
 const setBuildScriptOutput = async (pathDirectoryPackage: string) => {
   const pathPackageJSON = path.join(pathDirectoryPackage, 'package.json')
-  const packageJSON = JSON.parse(await readFile(pathPackageJSON, 'utf8')) as {
-    scripts: { build: string }
-  }
+  const packageJSON = await readPackageJSON(pathDirectoryPackage)
+  const { scripts } = packageJSON
+  assert(isPlainObject(scripts), `${pathPackageJSON}: expected a scripts object`)
 
-  packageJSON.scripts.build = `node -e "console.log('${buildOutputMarker}'); require('node:fs').writeFileSync('built.txt', 'built\\n')"`
+  scripts.build = `node -e "console.log('${buildOutputMarker}'); require('node:fs').writeFileSync('built.txt', 'built\\n')"`
 
   await writeFile(pathPackageJSON, `${JSON.stringify(packageJSON, undefined, 2)}\n`)
 }

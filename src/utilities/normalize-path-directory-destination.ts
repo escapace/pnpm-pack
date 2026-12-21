@@ -1,6 +1,6 @@
 import assert from 'node:assert'
 import path from 'node:path'
-import type { ArchiveFormat } from './create-archive'
+import type { ArchiveFormat } from './create-archive.ts'
 
 export const normalizePathDirectoryDestination = (options: {
   extract: boolean

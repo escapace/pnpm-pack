@@ -3,13 +3,14 @@ import { access, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
 import { afterEach, it } from 'vitest'
-import { prepareFixture } from '../support/prepare-fixture'
+import { assertPackageVersion } from '../support/assert-package-version.ts'
+import { prepareFixture } from '../support/prepare-fixture.ts'
 import {
   listFilesRelative as listFilesRelativeIncludingPnpmMetadata,
   listWorkspaceFilesRelative as listFilesRelative,
-} from '../support/list-files-relative'
-import { listTarEntries } from '../support/tar'
-import { runCli } from './run-cli'
+} from '../support/list-files-relative.ts'
+import { listTarEntries } from '../support/tar.ts'
+import { runCli } from './run-cli.ts'
 
 const cleanups = new Set<() => Promise<void>>()
 
@@ -45,13 +46,6 @@ const assertFileExists = async (pathFile: string) => {
   assert.equal(exists, true)
 }
 
-const assertPackageVersion = async (pathDirectoryPackage: string, version: string) => {
-  const contentPackageJSON = await readFile(path.join(pathDirectoryPackage, 'package.json'), 'utf8')
-  const packageJSON = JSON.parse(contentPackageJSON) as { version: string }
-
-  assert.equal(packageJSON.version, version)
-}
-
 const hasTarEntrySuffix = (entries: string[], suffix: string) =>
   entries.some((value) => value.endsWith(suffix))
 
@@ -62,10 +56,11 @@ const assertNoPackageMapEntries = (entries: string[]) => {
   )
 }
 
-const filesWorkspaceDeployBase = [
+const filesWorkspaceWithDeployArchive = [
   'node_modules/.pnpm-workspace-state-v1.json',
   'node_modules/.pnpm/lock.yaml',
   'package.json',
+  'packages/app/dist/fixture-app-1.2.3.tgz',
   'packages/app/index.js',
   'packages/app/node_modules/@fixture/dev-dep',
   'packages/app/node_modules/@fixture/optional-dep',
@@ -79,7 +74,7 @@ const filesWorkspaceDeployBase = [
   'packages/prod-dep/package.json',
   'pnpm-lock.yaml',
   'pnpm-workspace.yaml',
-] as const
+].toSorted()
 
 it('package command creates archive and restores package version', async () => {
   const fixture = await prepareFixture({ fixture: 'workspace-single-package' })
@@ -132,13 +127,7 @@ it('package command supports extract mode', async () => {
   await assertFileExists(path.join(pathDirectoryPackage, 'out/index.js'))
   await assertFileExists(path.join(pathDirectoryPackage, 'out/package.json'))
 
-  const contentExtractedPackageJSON = await readFile(
-    path.join(pathDirectoryPackage, 'out/package.json'),
-    'utf8',
-  )
-  const extractedPackageJSON = JSON.parse(contentExtractedPackageJSON) as { version: string }
-
-  assert.equal(extractedPackageJSON.version, '1.2.3')
+  await assertPackageVersion(path.join(pathDirectoryPackage, 'out'), '1.2.3')
   await assertPackageVersion(pathDirectoryPackage, '0.0.0')
 
   const files = await listFilesRelative(fixture.pathDirectoryWorkspace)
@@ -397,10 +386,7 @@ it('package command with production deploy includes production and optional deps
 
   const files = await listFilesRelative(fixture.pathDirectoryWorkspace)
 
-  assert.deepEqual(
-    files,
-    [...filesWorkspaceDeployBase, 'packages/app/dist/fixture-app-1.2.3.tgz'].sort(),
-  )
+  assert.deepEqual(files, filesWorkspaceWithDeployArchive)
 }, 30_000)
 
 it('package command with development deploy includes dev deps only', async () => {
@@ -437,10 +423,7 @@ it('package command with development deploy includes dev deps only', async () =>
 
   const files = await listFilesRelative(fixture.pathDirectoryWorkspace)
 
-  assert.deepEqual(
-    files,
-    [...filesWorkspaceDeployBase, 'packages/app/dist/fixture-app-1.2.3.tgz'].sort(),
-  )
+  assert.deepEqual(files, filesWorkspaceWithDeployArchive)
 }, 30_000)
 
 it('package command with production deploy and no-optional excludes optional deps', async () => {
@@ -478,10 +461,7 @@ it('package command with production deploy and no-optional excludes optional dep
 
   const files = await listFilesRelative(fixture.pathDirectoryWorkspace)
 
-  assert.deepEqual(
-    files,
-    [...filesWorkspaceDeployBase, 'packages/app/dist/fixture-app-1.2.3.tgz'].sort(),
-  )
+  assert.deepEqual(files, filesWorkspaceWithDeployArchive)
 }, 30_000)
 
 // --- Extract conformance: scenario 1 (no repack trigger) ---

@@ -1,4 +1,5 @@
 import arg from 'arg'
+import { isPlainObject } from 'es-toolkit'
 import { execa } from 'execa'
 import fse from 'fs-extra'
 import { kebabCase } from 'es-toolkit/compat'
@@ -8,23 +9,23 @@ import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 import { isNativeError } from 'node:util/types'
-import { argumentsCommon, argumentsCommonParse } from './arguments-common'
-import { createArchive } from './utilities/create-archive'
-import { getNameArchive } from './utilities/get-name-archive'
-import { getPathDirectoryPackage } from './utilities/get-path-directory-package'
-import { getPathDirectoryPackageStaging } from './utilities/get-path-directory-package-staging'
-import { getPathDirectoryWorkspace } from './utilities/get-path-directory-workspace'
-import { normalizePathDirectoryDestination } from './utilities/normalize-path-directory-destination'
-import { normalizePermissionsRecursive } from './utilities/normalize-permissions'
-import { readPackageJSON } from './utilities/read-package-json'
-import { writeFileJSON } from './utilities/write-file-json'
-import { pnpmVersion as _pnpmVersion } from './utilities/pnpm-version'
+import { argumentsCommon, argumentsCommonParse } from './arguments-common.ts'
+import { createArchive } from './utilities/create-archive.ts'
+import { getNameArchive } from './utilities/get-name-archive.ts'
+import { getPathDirectoryPackage } from './utilities/get-path-directory-package.ts'
+import { getPathDirectoryPackageStaging } from './utilities/get-path-directory-package-staging.ts'
+import { getPathDirectoryWorkspace } from './utilities/get-path-directory-workspace.ts'
+import { normalizePathDirectoryDestination } from './utilities/normalize-path-directory-destination.ts'
+import { normalizePermissionsRecursive } from './utilities/normalize-permissions.ts'
+import { readPackageJSON } from './utilities/read-package-json.ts'
+import { writeFileJSON } from './utilities/write-file-json.ts'
+import { pnpmVersion as _pnpmVersion } from './utilities/pnpm-version.ts'
 import {
   materializeExternalWorkspacePackageLinks,
   removePnpmPackageMapFiles,
-} from './utilities/prepare-deployment-node-modules'
-import { getExecaStdio } from './utilities/get-execa-stdio'
-import { redactReadmeLikeFile } from './utilities/redact-readme-like-file'
+} from './utilities/prepare-deployment-node-modules.ts'
+import { getExecaStdio } from './utilities/get-execa-stdio.ts'
+import { redactReadmeLikeFile } from './utilities/redact-readme-like-file.ts'
 
 export async function packPackage() {
   let error: Error | undefined
@@ -79,8 +80,11 @@ export async function packPackage() {
   await writeFileJSON(pathPackageJSON, Object.assign(packageJSON, { version: options.version }))
 
   try {
+    const { scripts } = packageJSON
+
     if (
-      typeof packageJSON.scripts?.build === 'string' &&
+      isPlainObject(scripts) &&
+      typeof scripts.build === 'string' &&
       options.build &&
       (!isRoot || !options.skipWorkspaceRoot)
     ) {
@@ -133,11 +137,9 @@ export async function packPackage() {
         [
           'deploy',
           pnpmVersion.major >= 10 ? '--legacy' : undefined,
-          ...[
-            options.development ? '--dev' : undefined,
-            options.noOptional ? '--no-optional' : undefined,
-            options.production ? '--prod' : undefined,
-          ],
+          options.development ? '--dev' : undefined,
+          options.noOptional ? '--no-optional' : undefined,
+          options.production ? '--prod' : undefined,
           '--filter',
           '.',
           pathDirectoryDeployment,

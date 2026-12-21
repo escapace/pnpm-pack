@@ -23,7 +23,7 @@ export const listFilesRelative = async (directory: string) => {
 
   await walk(directory)
 
-  return result.sort()
+  return result.toSorted()
 }
 
 // Source-workspace checks ignore only pnpm-owned metadata that varies by version/run.

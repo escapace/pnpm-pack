@@ -8,7 +8,3 @@ export async function listTarEntries(pathArchive: string) {
     .map((value) => value.trim())
     .filter((value) => value.length > 0)
 }
-
-export async function extractTar(pathArchive: string, pathDirectory: string) {
-  await execa('tar', ['-xzf', pathArchive, '-C', pathDirectory])
-}

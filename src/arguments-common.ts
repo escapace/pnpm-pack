@@ -16,7 +16,7 @@ export const argumentsCommon = {
   '--version': String,
 } as const
 
-export const argumentsCommonParse = <T extends arg.Result<typeof argumentsCommon>>(options: T) => {
+export const argumentsCommonParse = (options: arg.Result<typeof argumentsCommon>) => {
   const version = options['--version'] ?? '0.0.0'
   assert(typeof semver.valid(version) === 'string')
   const build = options['--no-build'] !== true
